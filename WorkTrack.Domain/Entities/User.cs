@@ -21,4 +21,4 @@ public class User
     public Employee? Employee { get; set; }
 
     public ICollection<UserRole> UserRoles { get; set; } = new List<UserRole>();
-}s
+}
