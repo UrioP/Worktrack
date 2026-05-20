@@ -1,69 +1,76 @@
 // WorkTrack.Infrastructure/Services/EmployeeService.cs
 
-using Microsoft.EntityFrameworkCore;
+using WorkTrack.Application.Common;
 using WorkTrack.Application.DTOs.Employees;
 using WorkTrack.Application.Interfaces;
+using WorkTrack.Application.Interfaces.Repositories;
 using WorkTrack.Domain.Entities;
-using WorkTrack.Infrastructure.Persistence;
 
 namespace WorkTrack.Infrastructure.Services;
 
 public class EmployeeService : IEmployeeService
 {
-    private readonly AppDbContext _context;
+    private readonly IEmployeeRepository _employeeRepository;
 
-    public EmployeeService(AppDbContext context)
+    public EmployeeService(IEmployeeRepository employeeRepository)
     {
-        _context = context;
+        _employeeRepository = employeeRepository;
     }
 
-    public async Task<IEnumerable<EmployeeResponseDto>> GetAllAsync()
+    public async Task<ApiResponse<IEnumerable<EmployeeResponseDto>>> GetAllAsync()
     {
-        return await _context.Employees
-            .Where(e => e.IsActive)
-            .Select(e => new EmployeeResponseDto
-            {
-                EmployeeId = e.EmployeeId,
-                EmployeeCode = e.EmployeeCode,
-                FirstName = e.FirstName,
-                LastName = e.LastName,
-                DPI = e.DPI,
-                Phone = e.Phone,
-                Address = e.Address,
-                HireDate = e.HireDate,
-                DepartmentId = e.DepartmentId,
-                PositionId = e.PositionId,
-                ScheduleId = e.ScheduleId,
-                IsActive = e.IsActive,
-                CreatedAt = e.CreatedAt
-            })
-            .ToListAsync();
+        var employees = await _employeeRepository.GetAllActiveAsync();
+
+        var result = employees.Select(e => new EmployeeResponseDto
+        {
+            EmployeeId = e.EmployeeId,
+            EmployeeCode = e.EmployeeCode,
+            FirstName = e.FirstName,
+            LastName = e.LastName,
+            DPI = e.DPI,
+            Phone = e.Phone,
+            Address = e.Address,
+            HireDate = e.HireDate,
+            DepartmentId = e.DepartmentId,
+            PositionId = e.PositionId,
+            ScheduleId = e.ScheduleId,
+            IsActive = e.IsActive,
+            CreatedAt = e.CreatedAt
+        });
+
+        return ApiResponse<IEnumerable<EmployeeResponseDto>>.Ok(result, "Empleados obtenidos correctamente");
     }
 
-    public async Task<EmployeeResponseDto?> GetByIdAsync(int id)
+    public async Task<ApiResponse<EmployeeResponseDto>> GetByIdAsync(int id)
     {
-        return await _context.Employees
-            .Where(e => e.EmployeeId == id && e.IsActive)
-            .Select(e => new EmployeeResponseDto
-            {
-                EmployeeId = e.EmployeeId,
-                EmployeeCode = e.EmployeeCode,
-                FirstName = e.FirstName,
-                LastName = e.LastName,
-                DPI = e.DPI,
-                Phone = e.Phone,
-                Address = e.Address,
-                HireDate = e.HireDate,
-                DepartmentId = e.DepartmentId,
-                PositionId = e.PositionId,
-                ScheduleId = e.ScheduleId,
-                IsActive = e.IsActive,
-                CreatedAt = e.CreatedAt
-            })
-            .FirstOrDefaultAsync();
+        var employee = await _employeeRepository.GetActiveByIdAsync(id);
+
+        if (employee == null)
+        {
+            return ApiResponse<EmployeeResponseDto>.Fail("Empleado no encontrado");
+        }
+
+        var result = new EmployeeResponseDto
+        {
+            EmployeeId = employee.EmployeeId,
+            EmployeeCode = employee.EmployeeCode,
+            FirstName = employee.FirstName,
+            LastName = employee.LastName,
+            DPI = employee.DPI,
+            Phone = employee.Phone,
+            Address = employee.Address,
+            HireDate = employee.HireDate,
+            DepartmentId = employee.DepartmentId,
+            PositionId = employee.PositionId,
+            ScheduleId = employee.ScheduleId,
+            IsActive = employee.IsActive,
+            CreatedAt = employee.CreatedAt
+        };
+
+        return ApiResponse<EmployeeResponseDto>.Ok(result, "Empleado obtenido correctamente");
     }
 
-    public async Task<int> CreateAsync(CreateEmployeeDto dto)
+    public async Task<ApiResponse<int>> CreateAsync(CreateEmployeeDto dto)
     {
         var employee = new Employee
         {
@@ -81,19 +88,19 @@ public class EmployeeService : IEmployeeService
             CreatedAt = DateTime.UtcNow
         };
 
-        _context.Employees.Add(employee);
-        await _context.SaveChangesAsync();
+        await _employeeRepository.AddAsync(employee);
+        await _employeeRepository.SaveChangesAsync();
 
-        return employee.EmployeeId;
+        return ApiResponse<int>.Ok(employee.EmployeeId, "Empleado creado correctamente");
     }
 
-    public async Task<bool> UpdateAsync(int id, UpdateEmployeeDto dto)
+    public async Task<ApiResponse<bool>> UpdateAsync(int id, UpdateEmployeeDto dto)
     {
-        var employee = await _context.Employees.FindAsync(id);
+        var employee = await _employeeRepository.GetByIdAsync(id);
 
         if (employee == null || !employee.IsActive)
         {
-            return false;
+            return ApiResponse<bool>.Fail("Empleado no encontrado");
         }
 
         employee.EmployeeCode = dto.EmployeeCode;
@@ -108,23 +115,24 @@ public class EmployeeService : IEmployeeService
         employee.ScheduleId = dto.ScheduleId;
         employee.IsActive = dto.IsActive;
 
-        await _context.SaveChangesAsync();
+        await _employeeRepository.SaveChangesAsync();
 
-        return true;
+        return ApiResponse<bool>.Ok(true, "Empleado actualizado correctamente");
     }
 
-    public async Task<bool> DeleteAsync(int id)
+    public async Task<ApiResponse<bool>> DeleteAsync(int id)
     {
-        var employee = await _context.Employees.FindAsync(id);
+        var employee = await _employeeRepository.GetByIdAsync(id);
 
         if (employee == null || !employee.IsActive)
         {
-            return false;
+            return ApiResponse<bool>.Fail("Empleado no encontrado");
         }
 
         employee.IsActive = false;
-        await _context.SaveChangesAsync();
 
-        return true;
+        await _employeeRepository.SaveChangesAsync();
+
+        return ApiResponse<bool>.Ok(true, "Empleado eliminado correctamente");
     }
 }

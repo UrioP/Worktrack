@@ -2,6 +2,8 @@
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using WorkTrack.Api.Security;
+using WorkTrack.Application.Common;
 using WorkTrack.Application.DTOs.Employees;
 using WorkTrack.Application.Interfaces;
 
@@ -20,67 +22,60 @@ public class EmployeesController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<EmployeeResponseDto>>> GetEmployees()
+    [AuthorizeByPermission(Permissions.EmployeesView)]
+    public async Task<IActionResult> GetEmployees()
     {
-        var employees = await _employeeService.GetAllAsync();
-
-        return Ok(employees);
+        var response = await _employeeService.GetAllAsync();
+        return Ok(response);
     }
 
     [HttpGet("{id}")]
-    public async Task<ActionResult<EmployeeResponseDto>> GetEmployee(int id)
+    [AuthorizeByPermission(Permissions.EmployeesView)]
+    public async Task<IActionResult> GetEmployee(int id)
     {
-        var employee = await _employeeService.GetByIdAsync(id);
+        var response = await _employeeService.GetByIdAsync(id);
 
-        if (employee == null)
+        if (!response.Success)
         {
-            return NotFound("Empleado no encontrado");
+            return NotFound(response);
         }
 
-        return Ok(employee);
+        return Ok(response);
     }
 
     [HttpPost]
-    public async Task<ActionResult> CreateEmployee(CreateEmployeeDto dto)
+    [AuthorizeByPermission(Permissions.EmployeesCreate)]
+    public async Task<IActionResult> CreateEmployee(CreateEmployeeDto dto)
     {
-        var employeeId = await _employeeService.CreateAsync(dto);
-
-        return Ok(new
-        {
-            message = "Empleado creado correctamente",
-            employeeId
-        });
+        var response = await _employeeService.CreateAsync(dto);
+        return Ok(response);
     }
 
     [HttpPut("{id}")]
-    public async Task<ActionResult> UpdateEmployee(int id, UpdateEmployeeDto dto)
+    [AuthorizeByPermission(Permissions.EmployeesUpdate)]
+    public async Task<IActionResult> UpdateEmployee(int id, UpdateEmployeeDto dto)
     {
-        var updated = await _employeeService.UpdateAsync(id, dto);
+        var response = await _employeeService.UpdateAsync(id, dto);
 
-        if (!updated)
+        if (!response.Success)
         {
-            return NotFound("Empleado no encontrado");
+            return NotFound(response);
         }
 
-        return Ok(new
-        {
-            message = "Empleado actualizado correctamente"
-        });
+        return Ok(response);
     }
 
     [HttpDelete("{id}")]
-    public async Task<ActionResult> DeleteEmployee(int id)
+    [AuthorizeByPermission(Permissions.EmployeesDelete)]
+    public async Task<IActionResult> DeleteEmployee(int id)
     {
-        var deleted = await _employeeService.DeleteAsync(id);
+        var response = await _employeeService.DeleteAsync(id);
 
-        if (!deleted)
+        if (!response.Success)
         {
-            return NotFound("Empleado no encontrado");
+            return NotFound(response);
         }
 
-        return Ok(new
-        {
-            message = "Empleado eliminado correctamente"
-        });
+        return Ok(response);
     }
 }

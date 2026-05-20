@@ -1,4 +1,4 @@
-// \WorkTrack.Api\Controllers\AuthController.cs
+// WorkTrack.Api/Controllers/AuthController.cs
 
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -13,13 +13,11 @@ namespace WorkTrack.Api.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly AppDbContext _context;
-
     private readonly IJwtService _jwtService;
 
     public AuthController(AppDbContext context, IJwtService jwtService)
     {
         _context = context;
-
         _jwtService = jwtService;
     }
 
@@ -28,7 +26,9 @@ public class AuthController : ControllerBase
     {
         var user = await _context.Users
             .Include(u => u.UserRoles)
-            .ThenInclude(ur => ur.Role)
+                .ThenInclude(ur => ur.Role!)
+                    .ThenInclude(r => r.RolePermissions)
+                        .ThenInclude(rp => rp.Permission)
             .FirstOrDefaultAsync(u => u.Username == request.Username);
 
         if (user == null)
@@ -48,7 +48,9 @@ public class AuthController : ControllerBase
         }
 
         var role = user.UserRoles
-            .FirstOrDefault()?.Role?.Name ?? "User";
+            .Where(userRole => userRole.Role != null)
+            .Select(userRole => userRole.Role!.Name)
+            .FirstOrDefault() ?? "User";
 
         var response = _jwtService.GenerateToken(user, role);
 
